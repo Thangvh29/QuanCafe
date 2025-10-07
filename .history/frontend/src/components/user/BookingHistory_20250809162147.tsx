@@ -1,0 +1,70 @@
+import React from 'react';
+import type { Booking } from '../../types/types';
+
+interface BookingHistoryProps {
+  bookings: Booking[];
+  onCancel: (id: string) => Promise<void>;
+}
+
+const BookingHistory: React.FC<BookingHistoryProps> = ({ bookings, onCancel }) => {
+  // Giả định mỗi booking kéo dài 2 giờ
+  const now = new Date();
+  const activeBookings = bookings.filter((booking) => {
+    const bookingEndTime = new Date(new Date(booking.bookingDateTime).getTime() + 2 * 60 * 60 * 1000);
+    return booking.status === 'confirmed' && now < bookingEndTime;
+  });
+  const pastBookings = bookings.filter((booking) => {
+    const bookingEndTime = new Date(new Date(booking.bookingDateTime).getTime() + 2 * 60 * 60 * 1000);
+    return booking.status !== 'confirmed' || now >= bookingEndTime;
+  });
+
+  return (
+    <div className="mb-6 bg-white p-6 rounded-lg shadow-md">
+      {/* Phần 1: Booking đang hoạt động */}
+      <h2 className="text-2xl font-bold mb-4 text-gray-800">Booking đang hoạt động</h2>
+      {activeBookings.length === 0 ? (
+        <p className="text-gray-500 text-center">Không có booking đang hoạt động.</p>
+      ) : (
+        <div className="space-y-4">
+          {activeBookings.map((booking) => (
+            <div key={booking._id} className="border rounded-lg p-4 bg-blue-50 shadow-sm">
+              <p className="text-gray-700"><strong>Bàn:</strong> {(booking.tableId as any).tableNumber || 'Không xác định'}</p>
+              <p className="text-gray-700"><strong>Số người:</strong> {booking.numberOfPeople}</p>
+              <p className="text-gray-700"><strong>Thời gian:</strong> {new Date(booking.bookingDateTime).toLocaleString('vi-VN')}</p>
+              <p className="text-gray-700"><strong>Tên:</strong> {booking.customerName || 'Không có'}</p>
+              <p className="text-gray-700"><strong>Số điện thoại:</strong> {booking.phoneNumber || 'Không có'}</p>
+              <p className="text-gray-700"><strong>Trạng thái:</strong> {booking.status}</p>
+              <button
+                onClick={() => onCancel(booking._id)}
+                className="mt-3 bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors duration-300"
+              >
+                Hủy đặt bàn
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Phần 2: Lịch sử booking */}
+      <h2 className="text-2xl font-bold mb-4 mt-8 text-gray-800">Lịch sử đặt bàn</h2>
+      {pastBookings.length === 0 ? (
+        <p className="text-gray-500 text-center">Bạn chưa có lịch sử đặt bàn.</p>
+      ) : (
+        <div className="space-y-4">
+          {pastBookings.map((booking) => (
+            <div key={booking._id} className="border rounded-lg p-4 bg-gray-50 shadow-sm">
+              <p className="text-gray-700"><strong>Bàn:</strong> {(booking.tableId as any).tableNumber || 'Không xác định'}</p>
+              <p className="text-gray-700"><strong>Số người:</strong> {booking.numberOfPeople}</p>
+              <p className="text-gray-700"><strong>Thời gian:</strong> {new Date(booking.bookingDateTime).toLocaleString('vi-VN')}</p>
+              <p className="text-gray-700"><strong>Tên:</strong> {booking.customerName || 'Không có'}</p>
+              <p className="text-gray-700"><strong>Số điện thoại:</strong> {booking.phoneNumber || 'Không có'}</p>
+              <p className="text-gray-700"><strong>Trạng thái:</strong> {booking.status}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default BookingHistory;

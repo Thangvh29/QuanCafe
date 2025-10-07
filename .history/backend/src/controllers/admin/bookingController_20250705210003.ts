@@ -1,0 +1,148 @@
+import { RequestHandler } from "express";
+import Booking from '../../models/Booking';
+import Table from '../../models/Table';
+import { schedule } from 'node-cron';
+import { Request, Response } from 'express';
+
+// Lấy danh sách tất cả booking
+export const getBookings: RequestHandler = async (req: Request, res: Response) => {
+  try {
+    const bookings = await Booking.find()
+      .sort({ bookingDateTime: -1 })
+      .lean();
+    res.status(200).json(bookings);
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi lấy danh sách booking', error: (error as Error).message });
+  }
+};
+
+// Lấy lịch sử booking trong 7 ngày qua
+export const getHistoryBookings: RequestHandler = async (req: Request, res: Response) => {
+  try {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const bookings = await Booking.find({ bookingDateTime: { $lte: sevenDaysAgo } })
+      .sort({ bookingDateTime: -1 })
+      .lean();
+    res.status(200).json({ bookings });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi lấy lịch sử booking', error: (error as Error).message });
+  }
+};
+
+// Duyệt (confirm) một booking
+export const confirmBooking: RequestHandler = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const booking = await Booking.findByIdAndUpdate(id, {
+      status: 'confirmed',
+      arrivalTime: new Date(),
+    }, { new: true, runValidators: true });
+    if (!booking) {
+      res.status(404).json({ message: 'Booking không tìm thấy' });
+      return;
+    }
+    res.status(200).json({ message: 'Đã duyệt booking', booking });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi duyệt booking', error: (error as Error).message });
+  }
+};
+
+// Hủy (cancel) một booking
+export const cancelBooking: RequestHandler = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const booking = await Booking.findByIdAndUpdate(id, { status: 'cancelled' }, { new: true, runValidators: true });
+    if (!booking) {
+      res.status(404).json({ message: 'Booking không tìm thấy' });
+      return;
+    }
+    res.status(200).json({ message: 'Đã hủy booking', booking });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi hủy booking', error: (error as Error).message });
+  }
+};
+
+// Thêm mới booking (hỗ trợ admin thêm thủ công)
+export const createBooking: RequestHandler = async (req: Request, res: Response) => {
+  try {
+    const { tableId, seatCount, numberOfPeople, bookingDateTime, customerName, phoneNumber } = req.body;
+    if (!tableId || !seatCount || !numberOfPeople || !bookingDateTime || !customerName || !phoneNumber) {
+      res.status(400).json({ message: 'Tất cả các trường là bắt buộc' });
+      return;
+    }
+
+    // Kiểm tra tableId có tồn tại và seatCount khớp
+    const table = await Table.findById(tableId);
+    if (!table) {
+      res.status(400).json({ message: 'Bàn không tồn tại' });
+      return;
+    }
+    if (seatCount !== table.seatCount) {
+      res.status(400).json({ message: 'Số ghế không khớp với bàn' });
+      return;
+    }
+    if (numberOfPeople > seatCount) {
+      res.status(400).json({ message: 'Số người vượt quá số ghế' });
+      return;
+    }
+
+    const newBooking = new Booking({
+      tableId,
+      seatCount,
+      numberOfPeople,
+      bookingDateTime: new Date(bookingDateTime),
+      customerName,
+      phoneNumber,
+      status: 'pending',
+    });
+    const savedBooking = await newBooking.save();
+    res.status(201).json({ message: 'Thêm booking thành công', booking: savedBooking });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi thêm booking', error: (error as Error).message });
+  }
+};
+// Tự động xóa booking cũ sau 7 ngày (cho status completed hoặc cancelled)
+const autoDeleteOldBookings = async () => {
+  try {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const result = await Booking.deleteMany({
+      bookingDateTime: { $lt: sevenDaysAgo },
+      status: { $in: ['completed', 'cancelled'] }
+    });
+    if (result.deletedCount > 0) {
+      console.log(`Đã xóa ${result.deletedCount} booking cũ thành công vào ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`);
+    }
+  } catch (error) {
+    console.error('Lỗi khi xóa booking cũ:', error);
+  }
+};
+
+// Lập lịch chạy tự động lúc 00:00 hàng ngày
+schedule('0 0 * * *', autoDeleteOldBookings);
+
+//thêm bàn
+export const createTable: RequestHandler = async (req: RequestWithUser, res) => {
+  try {
+    const { tableNumber, seatCount, image, description, position } = req.body;
+
+    // Kiểm tra xem tableNumber đã tồn tại chưa
+    const existingTable = await Table.findOne({ tableNumber });
+    if (existingTable) {
+      return res.status(400).json({ message: 'Số bàn đã tồn tại' });
+    }
+
+    const newTable = new Table({
+      tableNumber: parseInt(tableNumber),
+      seatCount: parseInt(seatCount),
+      image,
+      description,
+      position,
+      status: 'available', // Giá trị mặc định
+    });
+
+    const savedTable = await newTable.save();
+    res.status(201).json({ message: 'Thêm bàn thành công', table: savedTable });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi thêm bàn', error: (error as Error).message });
+  }
+};

@@ -1,0 +1,9 @@
+import mongoose, {Document, Schema} from "mongoose";
+
+export enum ShipStatus {
+    ACCEPTES = 'accepted',
+    ASSINGED = 'assigned',
+    IN_PROGRESS = 'in_progress',
+    DELIVERING = 'delivering',
+    SUCCESS
+}

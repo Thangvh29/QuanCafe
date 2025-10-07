@@ -1,0 +1,21 @@
+import express from 'express';
+import {
+  getShippings,
+  getHistoryShippings,
+  assignShipping,
+  cancelShipping,
+  updateShippingStatus,
+} from '../../controllers/admin/ShipController';
+import { protect } from '../../middlewares/protect';
+import { adminOnly } from '../../middlewares/adminOnly';
+
+const router = express.Router();
+
+router.get('/ship', protect, adminOnly, getShippings);
+router.get('/ship/today', protect, adminOnly, getShippings);
+router.get('/ship/history', protect, adminOnly, getHistoryShippings);
+router.put('/ship/:id/assign', protect, adminOnly, assignShipping);
+router.put('/ship/:id/cancel', protect, adminOnly, cancelShipping);
+router.put('/shipping/:id/status', protect, adminOnly, updateShippingStatus);
+
+export default router;

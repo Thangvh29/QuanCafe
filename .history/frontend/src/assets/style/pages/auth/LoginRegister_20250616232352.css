@@ -1,0 +1,141 @@
+.auth-container {
+  position: relative;
+  width: 100%;
+  max-width: 1280px;
+  height: 480px;
+  border-radius: 0.5rem;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.25), 0 10px 10px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+.auth-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transition: all 0.5s ease-in-out;
+}
+
+.auth-panel.right-panel-active .sign-in-panel {
+  transform: translateX(100%);
+  opacity: 0;
+  z-index: 1;
+}
+
+.auth-panel.right-panel-active .sign-up-panel {
+  transform: translateX(0);
+  opacity: 1;
+  z-index: 20;
+}
+
+.form-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.5s ease-in-out;
+  background-color: #fff; /* Thêm nền để dễ thấy */
+}
+
+.sign-in-panel {
+  z-index: 20;
+}
+
+.sign-up-panel {
+  opacity: 0;
+  z-index: 10;
+}
+
+.overlay-panel {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 100%;
+  overflow: hidden;
+  z-index: 30;
+}
+
+.overlay-content {
+  position: relative;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  display: flex;
+  background: linear-gradient(to right, #ff4b2b, #ff416c);
+  transition: transform 0.5s ease-in-out;
+}
+
+.overlay-left,
+.overlay-right {
+  width: 50%;
+  padding: 1.5rem;
+  text-align: center;
+  color: #fff;
+}
+
+.overlay-left {
+  transform: translateX(-20%);
+}
+
+.auth-panel.right-panel-active .overlay-left {
+  transform: translateX(0);
+}
+
+.overlay-right {
+  right: 0;
+  transform: translateX(0);
+}
+
+.auth-panel.right-panel-active .overlay-right {
+  transform: translateX(20%);
+}
+
+@media (max-width: 600px) {
+  .auth-container {
+    width: 100%;
+    min-height: 600px;
+  }
+
+  .form-panel {
+    width: 100%;
+    left: 0 !important; /* Đảm bảo form không bị lệch */
+  }
+
+  .sign-up-panel {
+    left: -100%;
+    opacity: 0;
+  }
+
+  .auth-panel.right-panel-active .sign-up-panel {
+    transform: translateX(0);
+    left: 0;
+    opacity: 1;
+  }
+
+  .auth-panel.right-panel-active .sign-in-panel {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+
+  .overlay-panel {
+    display: none;
+  }
+}
+
+/* Tối ưu hóa form-content */
+.form-content {
+  width: 100%;
+  max-width: 400px;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background-color: #fff; /* Đảm bảo nền trắng */
+  border-radius: 0.5rem; /* Thêm bo góc cho form */
+}

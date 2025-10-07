@@ -1,0 +1,56 @@
+@keyframes shake {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(4deg); }
+    50% { transform: rotate(-4deg); }
+    75% { transform: rotate(3deg); }
+  }
+  
+  .notfound-container {
+    min-height: 100vh;
+    background: linear-gradient(to bottom, #fff8f0, #fdebd0);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #6b4226;
+    font-family: "Segoe UI", sans-serif;
+    padding: 2rem;
+  }
+  
+  .coffee-icon {
+    font-size: 5rem;
+    animation: shake 2s infinite ease-in-out;
+    margin-bottom: 1rem;
+  }
+  
+  .notfound-title {
+    font-size: 2.5rem;
+    font-weight: bold;
+    margin-bottom: 0.5rem;
+    color: #a0522d;
+  }
+  
+  .notfound-subtitle {
+    font-size: 1.1rem;
+    margin-bottom: 2rem;
+    opacity: 0.8;
+  }
+  
+  .notfound-button {
+    padding: 0.75rem 1.5rem;
+    background: linear-gradient(to right, #ffb347, #ffcc33);
+    border: none;
+    border-radius: 9999px;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    transition: transform 0.2s ease, background 0.3s ease;
+  }
+  
+  .notfound-button:hover {
+    transform: scale(1.05);
+    background: linear-gradient(to right, #ffcc33, #ffb347);
+  }
+  

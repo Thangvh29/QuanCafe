@@ -1,0 +1,262 @@
+import { RequestHandler } from "express";
+import { schedule } from 'node-cron';
+import { Request, Response } from 'express';
+import Ship, { ShipStatus } from '../../models/Ship';
+import Order from '../../models/Order';
+import MenuItem from '../../models/MenuItem';
+
+// Tạo đơn giao hàng mới
+export const createShipping: RequestHandler = async (req: Request, res: Response): Promise<void> => {
+  try {
+    console.log('Received request to createShipping:', req.body);
+    const { customerName, items, totalAmount, address, phoneNumber, shippingTime } = req.body;
+
+    // Validate các trường bắt buộc
+    if (!customerName || !items || !Array.isArray(items) || items.length === 0 || !address || !phoneNumber || !totalAmount) {
+      console.log('Validation failed:', { customerName, items, totalAmount, address, phoneNumber });
+      res.status(400).json({ message: 'Vui lòng nhập đủ thông tin: tên khách hàng, danh sách món, tổng tiền, địa chỉ, số điện thoại' });
+      return;
+    }
+
+    // Kiểm tra định dạng số điện thoại
+    if (!/^\+?([0-9]{10,12})$/.test(phoneNumber)) {
+      console.log('Invalid phone number:', phoneNumber);
+      res.status(400).json({ message: 'Số điện thoại không hợp lệ (10-12 số)' });
+      return;
+    }
+
+    // Kiểm tra món có tồn tại
+    for (const item of items) {
+      if (!item.item || item.quantity <= 0) {
+        console.log('Invalid item:', item);
+        return res.status(400).json({ message: 'Dữ liệu món ăn không hợp lệ' });
+      }
+      console.log('Checking MenuItem:', item.item);
+      const found = await MenuItem.findById(item.item);
+      if (!found) {
+        console.log('Menu item not found:', item.item);
+        return res.status(404).json({ message: `Không tìm thấy món với ID: ${item.item}` });
+      }
+    }
+
+    // Tạo đơn hàng mới
+    console.log('Creating new Order...');
+    const newOrder = new Order({
+      customerName,
+      items,
+      totalAmount,
+      tableNumber: null,
+      status: 'pending',
+      paymentStatus: 'pending',
+      orderTime: new Date(),
+    });
+
+    const savedOrder = await newOrder.save();
+    console.log('Order saved:', savedOrder._id);
+
+    // Tạo đơn giao hàng mới
+    console.log('Creating new Ship...');
+    const newShipping = new Ship({
+      orderId: savedOrder._id,
+      address,
+      phoneNumber,
+      status: ShipStatus.ACCEPTED,
+      shippingTime: shippingTime ? new Date(shippingTime) : new Date(),
+    });
+
+    const savedShipping = await newShipping.save();
+    console.log('Ship saved:', savedShipping._id);
+
+    const populatedShipping = await Ship.findById(savedShipping._id).populate({
+      path: 'orderId',
+      select: 'customerName tableNumber items',
+      populate: {
+        path: 'items.item',
+        model: 'MenuItem',
+        select: 'name image description type',
+      },
+    });
+
+    res.status(201).json({ message: 'Tạo đơn giao hàng thành công', shipping: populatedShipping, order: savedOrder });
+  } catch (error) {
+    console.error('Error in createShipping:', {
+      message: (error as Error).message,
+      stack: (error as Error).stack,
+      requestBody: req.body,
+    });
+    res.status(500).json({ message: 'Lỗi khi tạo đơn giao hàng', error: (error as Error).message });
+  }
+};
+
+// Lấy danh sách tất cả đơn giao hàng hoặc đơn hôm nay
+export const getShippings: RequestHandler = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const isToday = req.path.includes('/today');
+    const query = isToday
+      ? {
+          shippingTime: {
+            $gte: new Date(new Date().setHours(0, 0, 0, 0)),
+            $lt: new Date(new Date().setHours(24, 0, 0, 0)),
+          },
+        }
+      : {};
+    const shippings = await Ship.find(query)
+      .populate({
+        path: 'orderId',
+        select: 'customerName tableNumber items',
+        populate: {
+          path: 'items.item',
+          model: 'MenuItem',
+          select: 'name image description type',
+        },
+      })
+      .sort({ shippingTime: -1 })
+      .lean();
+    res.status(200).json({ shippings });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi lấy danh sách đơn giao hàng', error: (error as Error).message });
+  }
+};
+
+// Lấy lịch sử đơn giao hàng (7 ngày trước)
+export const getHistoryShippings: RequestHandler = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 10;
+    const skip = (page - 1) * limit;
+
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const shippings = await Ship.find({ shippingTime: { $lte: sevenDaysAgo } })
+      .populate({
+        path: 'orderId',
+        select: 'customerName tableNumber items',
+        populate: {
+          path: 'items.item',
+          model: 'MenuItem',
+          select: 'name image description type',
+        },
+      })
+      .sort({ shippingTime: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+
+    const total = await Ship.countDocuments({ shippingTime: { $lte: sevenDaysAgo } });
+    res.status(200).json({ shippings, total, page, limit });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi lấy lịch sử đơn giao hàng', error: (error as Error).message });
+  }
+};
+
+// Duyệt đơn giao hàng (gán nhân viên giao hàng và chuyển trạng thái sang assigned)
+export const assignShipping: RequestHandler = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { deliveryPerson } = req.body;
+    const updateData: { status: ShipStatus; deliveryPerson?: string } = { status: ShipStatus.ASSIGNED };
+    if (deliveryPerson) {
+      updateData.deliveryPerson = deliveryPerson;
+    }
+    const shipping = await Ship.findByIdAndUpdate(
+      id,
+      updateData,
+      { new: true, runValidators: true }
+    ).populate({
+      path: 'orderId',
+      select: 'customerName tableNumber items',
+      populate: {
+        path: 'items.item',
+        model: 'MenuItem',
+        select: 'name image description type',
+      },
+    });
+    if (!shipping) {
+      res.status(404).json({ message: 'Đơn giao hàng không tìm thấy' });
+      return;
+    }
+    res.status(200).json({ message: 'Đã duyệt đơn giao hàng', shipping });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi duyệt đơn giao hàng', error: (error as Error).message });
+  }
+};
+
+// Hủy đơn giao hàng (chuyển trạng thái sang failed)
+export const cancelShipping: RequestHandler = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const shipping = await Ship.findByIdAndUpdate(
+      id,
+      { status: ShipStatus.FAILED },
+      { new: true, runValidators: true }
+    ).populate({
+      path: 'orderId',
+      select: 'customerName tableNumber items',
+      populate: {
+        path: 'items.item',
+        model: 'MenuItem',
+        select: 'name image description type',
+      },
+    });
+    if (!shipping) {
+      res.status(404).json({ message: 'Đơn giao hàng không tìm thấy' });
+      return;
+    }
+    res.status(200).json({ message: 'Đã hủy đơn giao hàng', shipping });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi hủy đơn giao hàng', error: (error as Error).message });
+  }
+};
+
+// Cập nhật trạng thái đơn giao hàng (in_progress, delivering, success)
+export const updateShippingStatus: RequestHandler = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    if (!Object.values(ShipStatus).includes(status)) {
+      res.status(400).json({ message: 'Trạng thái không hợp lệ' });
+      return;
+    }
+    const updateData: { status: ShipStatus; estimatedDeliveryTime?: Date } = { status };
+    if (status === ShipStatus.SUCCESS) {
+      updateData.estimatedDeliveryTime = new Date();
+    }
+    const shipping = await Ship.findByIdAndUpdate(
+      id,
+      updateData,
+      { new: true, runValidators: true }
+    ).populate({
+      path: 'orderId',
+      select: 'customerName tableNumber items',
+      populate: {
+        path: 'items.item',
+        model: 'MenuItem',
+        select: 'name image description type',
+      },
+    });
+    if (!shipping) {
+      res.status(404).json({ message: 'Đơn giao hàng không tìm thấy' });
+      return;
+    }
+    res.status(200).json({ message: 'Cập nhật trạng thái đơn giao hàng thành công', shipping });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi cập nhật trạng thái đơn giao hàng', error: (error as Error).message });
+  }
+};
+
+// Tự động xóa các đơn giao hàng sau 7 ngày
+const autoDeleteOldShippings = async () => {
+  try {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const result = await Ship.deleteMany({
+      shippingTime: { $lt: sevenDaysAgo },
+      status: { $in: [ShipStatus.SUCCESS, ShipStatus.FAILED] },
+    });
+    if (result.deletedCount > 0) {
+      console.log(`Đã xóa ${result.deletedCount} đơn giao hàng cũ thành công vào ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`);
+    }
+  } catch (error) {
+    console.error('Lỗi khi xóa đơn giao hàng cũ:', error);
+  }
+};
+
+schedule('0 0 * * *', autoDeleteOldShippings);

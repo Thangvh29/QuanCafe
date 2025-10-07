@@ -1,0 +1,13 @@
+import { RequestHandler } from "express";
+import Personnel from "../../models/Personnel";
+
+// Lấy danh sách tất cả nhân viên
+export const getAllPersonnel: RequestHandler = async (req, res) => {
+  try {
+    const personnel = await Personnel.find().select('');
+    res.status(200).json(personnel);
+  } catch (error) {
+    console.error("Error fetching personnel:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};

@@ -1,0 +1,195 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { Input, Select, Button } from '../CommonComponents';
+import OrderEditModal from './OrderEditModal';
+import { toast } from 'react-toastify';
+
+interface MenuItem {
+  _id?: string;
+  name: string;
+  image: string;
+  description: string;
+  type: 'beverage' | 'topping' | 'food';
+}
+
+interface OrderItem {
+  item: string;
+  quantity: number;
+}
+
+interface Order {
+  _id?: string;
+  tableNumber: number | null;
+  customerName: string;
+  orderTime: string;
+  items: OrderItem[];
+  totalAmount: number;
+  status: 'pending' | 'completed' | 'cancelled';
+  paymentStatus: 'pending' | 'paid' | 'refunded';
+}
+
+interface OrderListProps {
+  orders: Order[] | undefined;
+  menuItems: MenuItem[];
+  onOrderUpdate: () => void;
+  onEditOrder: (order: Order) => void;
+}
+
+const OrderList: React.FC<OrderListProps> = ({ orders, menuItems, onOrderUpdate, onEditOrder }) => {
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const itemsPerPage = 10;
+
+  // Debug state selectedOrder
+  useEffect(() => {
+    console.log('selectedOrder updated:', selectedOrder);
+  }, [selectedOrder]);
+
+  const handleEdit = useCallback((order: Order) => {
+    console.log('Opening modal for order:', order);
+    setSelectedOrder(order);
+    onEditOrder(order);
+  }, [onEditOrder]);
+
+  const handleCloseModal = useCallback(() => {
+    console.log('Closing modal, setting selectedOrder to null');
+    setSelectedOrder(null);
+    toast.info('Modal closed'); // Debug toast
+  }, []);
+
+  const handleStatusChange = async (orderId: string, newStatus: 'pending' | 'completed' | 'cancelled') => {
+    try {
+      console.log('Updating status for order:', orderId, newStatus);
+      await fetch(`/api/admin/order/orders/${orderId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      onOrderUpdate();
+    } catch (error) {
+      console.error('Error updating order status:', error);
+      toast.error('Lỗi khi cập nhật trạng thái đơn hàng');
+    }
+  };
+
+  const getItemNames = (items: OrderItem[]) =>
+    items.map((i) => `${menuItems.find((m) => m._id === i.item)?.name || 'Unknown'} (x${i.quantity})`).join(', ');
+
+  const filteredOrders = orders?.filter(
+    (order) =>
+      (order.customerName.toLowerCase().includes(search.toLowerCase()) ||
+        (order.tableNumber?.toString() || '').includes(search)) &&
+      (statusFilter ? order.status === statusFilter : true)
+  );
+
+  const paginatedOrders = filteredOrders?.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  return (
+    <div className="bg-white shadow-lg rounded-xl p-4 md:p-6">
+      <h2 className="text-xl font-semibold mb-6 text-gray-800">Danh sách đơn hàng</h2>
+      <div className="mb-4 flex flex-col gap-4 md:flex-row md:items-center">
+        <Input
+          type="text"
+          placeholder="Tìm kiếm theo tên khách hàng hoặc bàn số"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full md:w-64"
+        />
+        <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full md:w-64">
+          <option value="">Tất cả trạng thái</option>
+          <option value="pending">Đang chờ</option>
+          <option value="completed">Hoàn thành</option>
+          <option value="cancelled">Hủy</option>
+        </Select>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[800px] table-auto border-collapse">
+          <thead>
+            <tr className="bg-gray-100 text-left">
+              <th className="p-3 border-b">Bàn số</th>
+              <th className="p-3 border-b">Khách hàng</th>
+              <th className="p-3 border-b">Thời gian</th>
+              <th className="p-3 border-b">Món</th>
+              <th className="p-3 border-b">Tổng tiền</th>
+              <th className="p-3 border-b">Trạng thái</th>
+              <th className="p-3 border-b">Thanh toán</th>
+              <th className="p-3 border-b">Hành động</th>
+            </tr>
+          </thead>
+          <tbody>
+            {paginatedOrders && paginatedOrders.length > 0 ? (
+              paginatedOrders.map((order) => (
+                <tr key={order._id} className="hover:bg-gray-50">
+                  <td className="p-3 border-b">{order.tableNumber ?? 'Giao hàng'}</td>
+                  <td className="p-3 border-b">{order.customerName}</td>
+                  <td className="p-3 border-b">{new Date(order.orderTime).toLocaleString()}</td>
+                  <td className="p-3 border-b">{getItemNames(order.items)}</td>
+                  <td className="p-3 border-b text-red-600 font-semibold">{order.totalAmount.toLocaleString()} VNĐ</td>
+                  <td className="p-3 border-b capitalize">{order.status}</td>
+                  <td className="p-3 border-b capitalize">{order.paymentStatus}</td>
+                  <td className="p-3 border-b">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <Button onClick={() => handleEdit(order)} className="px-2 py-1 text-sm">
+                        Sửa
+                      </Button>
+                      <Select
+                        value={order.status}
+                        onChange={(e) => handleStatusChange(order._id!, e.target.value as 'pending' | 'completed' | 'cancelled')}
+                        className="px-2 py-1 text-sm w-full sm:w-auto"
+                      >
+                        <option value="pending">Đang chờ</option>
+                        <option value="completed">Hoàn thành</option>
+                        <option value="cancelled">Hủy</option>
+                      </Select>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={8} className="p-3 text-center text-gray-500 border-b">
+                  Không có đơn hàng để hiển thị.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex justify-center gap-2 mt-4">
+        <Button
+          variant="secondary"
+          onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+          disabled={currentPage === 1}
+        >
+          Trước
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => setCurrentPage((p) => p + 1)}
+          disabled={currentPage * itemsPerPage >= (filteredOrders?.length || 0)}
+        >
+          Sau
+        </Button>
+      </div>
+      <AnimatePresence mode="wait">
+  {selectedOrder && (
+    <OrderEditModal
+      key={selectedOrder._id}
+      order={selectedOrder}
+      menuItems={menuItems}
+      onClose={handleCloseModal}
+      onSave={onOrderUpdate}
+    />
+  )}
+</AnimatePresence>
+
+    </div>
+  );
+};
+
+export default OrderList;

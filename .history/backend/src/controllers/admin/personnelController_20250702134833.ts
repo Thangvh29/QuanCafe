@@ -1,0 +1,31 @@
+import { RequestHandler } from "express";
+import Personnel from "../../models/Personnel";
+
+// Lấy danh sách tất cả nhân viên
+export const getAllPersonnel: RequestHandler = async (req, res) => {
+  try {
+    const personnel = await Personnel.find().select('-__v');
+    console.log('Nhân sự dược tìm:', personnel);
+    res.status(200).json(personnel);
+  } catch (error) {
+    console.error("Error fetching personnel:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+// Lấy thông tin chi tiết của một nhân viên
+export const getPersonnelById: RequestHandler = async (req, res) => {
+    try {
+      const personnel = await Personnel.findById(req.params.id).select('-__v');
+      if (!personnel) {
+        res.status(404).json({ message: 'Nhân viên không tồn tại' });
+        return;
+      }
+      res.status(200).json({ personnel });
+    } catch (error) {
+      res.status(500).json({ message: 'Lỗi server khi lấy thông tin nhân viên', error: (error as Error).message });
+    }
+  };
+
+// Thêm nhân viên mới
+export const createPersonnel: RequestHandler = async (req, res) => {}

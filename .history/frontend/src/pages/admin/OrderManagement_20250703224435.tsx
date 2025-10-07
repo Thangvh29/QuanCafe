@@ -1,0 +1,103 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../../context/AuthProvider';
+import AdminSidebarOrder from '../../components/admin/AdminSidebarOrder';
+import OrderEditModal from '../../components/admin/OrderEditModal';
+
+interface MenuItem {
+  _id?: string;
+  name: string;
+  image: string;
+  description: string;
+  type: 'beverage' | 'food' | 'topping';
+  subtype: string;
+}
+
+interface OrderItem {
+  item: string;
+  quantity: number;
+}
+
+interface Order {
+  _id?: string;
+  tableNumber: number;
+  customerName: string;
+  orderTime: string;
+  items: OrderItem[];
+  totalAmount: number;
+  status: 'pending' | 'completed' | 'cancelled';
+  paymentStatus: 'pending' | 'paid' | 'refunded';
+}
+
+const OrderManagement: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [activeTab, setActiveTab] = useState<'todayOrders' | 'historyOrders' | 'addMenu' | 'manageMenu'>('todayOrders');
+  const token = localStorage.getItem('token');
+
+  useEffect(() => {
+    if (!user || !user.role || user.role !== 'admin') {
+      navigate('/login', { state: { from: location }, replace: true });
+    } else {
+      fetchMenu();
+      fetchOrders();
+    }
+  }, [user, navigate, location, fetchMenu, fetchOrders]);
+
+  const fetchMenu = async () => {
+    try {
+      const response = await axios.get('/api/admin/order/menu', {
+        withCredentials: true,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      setMenuItems(response.data.items || []);
+    } catch (error) {
+      console.error('Error fetching menu items:', error);
+    }
+  };
+
+  const fetchOrders = async () => {
+    try {
+      const response = await axios.get('/api/admin/order/orders', {
+        withCredentials: true,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      setOrders(response.data.orders || []);
+    } catch (error) {
+      console.error('Error fetching orders:', error);
+    }
+  };
+
+  const handleMenuUpdate = () => fetchMenu();
+  const handleOrderUpdate = () => fetchOrders();
+  const handleEditOrder = (order: Order) => setSelectedOrder(order);
+
+  if (!user || !user.role || user.role !== 'admin') return null;
+
+  return (
+    <div className="flex h-screen bg-gray-100">
+      <AdminSidebarOrder
+        activeTab={activeTab}
+        onTabChange={(tab) => setActiveTab(tab as typeof activeTab)} // Cast to match type
+        menuItems={menuItems}
+        orders={orders}
+        onMenuUpdate={handleMenuUpdate}
+        onOrderUpdate={handleOrderUpdate}
+        onEditOrder={handleEditOrder}
+      />
+      <OrderEditModal
+        order={selectedOrder}
+        menuItems={menuItems}
+        onClose={() => setSelectedOrder(null)}
+        onSave={handleOrderUpdate}
+      />
+    </div>
+  );
+};
+
+export default OrderManagement;

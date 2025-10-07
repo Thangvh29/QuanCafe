@@ -1,0 +1,162 @@
+import React, { useState } from 'react';
+import axios from 'axios';
+import { toast } from 'react-toastify';
+import { Input, Textarea, Select, Button, Spinner } from '../CommonComponents';
+
+interface AddMenuItemProps {
+  onMenuUpdate: () => void;
+}
+
+const AddMenuItem: React.FC<AddMenuItemProps> = ({ onMenuUpdate }) => {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [type, setType] = useState<'beverage' | 'food' | 'topping'>('beverage');
+  const [subtype, setSubtype] = useState('');
+  const [image, setImage] = useState<File | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const token = localStorage.getItem('token');
+
+  const resetForm = () => {
+    setName('');
+    setDescription('');
+    setType('beverage');
+    setSubtype('');
+    setImage(null);
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    if (fileInput) fileInput.value = '';
+  };
+
+  const validateForm = () => {
+    if (!name.trim()) return toast.error('Tên món không được để trống'), false;
+    if (!description.trim()) return toast.error('Mô tả không được để trống'), false;
+    if (!subtype.trim()) return toast.error('Loại phụ không được để trống'), false;
+    if (!image) return toast.error('Vui lòng chọn hình ảnh'), false;
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (!allowedTypes.includes(image.type)) return toast.error('Chỉ chấp nhận file ảnh JPEG/PNG/GIF/WebP'), false;
+    if (image.size > 5 * 1024 * 1024) return toast.error('Ảnh vượt quá 5MB'), false;
+    return true;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+    setIsLoading(true);
+
+    const formData = new FormData();
+    formData.append('name', name.trim());
+    formData.append('description', description.trim());
+    formData.append('type', type);
+    formData.append('subtype', subtype.trim());
+    if (image) formData.append('image', image);
+
+    try {
+      await axios.post('/api/admin/order/menu', formData, {
+        withCredentials: true,
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      toast.success('Thêm món thành công!');
+      resetForm();
+      onMenuUpdate();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Có lỗi xảy ra. Vui lòng thử lại.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) setImage(file);
+  };
+
+  return (
+    <div className="relative bg-white shadow-lg rounded-xl p-6 border border-gray-200">
+      <h2 className="text-xl font-semibold text-gray-800 mb-4">Thêm món mới</h2>
+
+      {isLoading && <Spinner className="absolute inset-0 m-auto" />}
+
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <label className="block text-sm font-medium mb-1">Tên món *</label>
+          <Input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Nhập tên món"
+            disabled={isLoading}
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">Loại phụ *</label>
+          <Input
+            type="text"
+            value={subtype}
+            onChange={(e) => setSubtype(e.target.value)}
+            placeholder="Ví dụ: Cà phê, Trà..."
+            disabled={isLoading}
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label className="block text-sm font-medium mb-1">Mô tả *</label>
+          <Textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Nhập mô tả món"
+            rows={3}
+            disabled={isLoading}
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">Loại món *</label>
+          <Select
+            value={type}
+            onChange={(e) => setType(e.target.value as 'beverage' | 'food' | 'topping')}
+            disabled={isLoading}
+          >
+            <option value="beverage">Đồ uống</option>
+            <option value="food">Món ăn</option>
+            <option value="topping">Topping</option>
+          </Select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">Hình ảnh *</label>
+          <input
+            type="file"
+            onChange={handleImageChange}
+            accept="image/*"
+            className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100"
+            disabled={isLoading}
+          />
+          {image && (
+            <div className="mt-2">
+              <img
+                src={URL.createObjectURL(image)}
+                alt="Xem trước"
+                className="w-40 h-40 object-cover rounded shadow border"
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="md:col-span-2 flex gap-3 justify-end">
+          <Button type="submit" disabled={isLoading}>
+            {isLoading ? 'Đang thêm...' : '+ Thêm món'}
+          </Button>
+          <Button type="button" variant="secondary" onClick={resetForm} disabled={isLoading}>
+            Làm mới
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export default AddMenuItem;

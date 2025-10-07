@@ -1,0 +1,23 @@
+import { RequestHandler } from 'express';
+import User from '../../models/User';
+
+//lấy danh sách toàn bộ người dùng
+export const getAllUsers: RequestHandler = async (req, res) => {
+  try {
+    const users = await User.find().select('-password');
+    res.status(200).json(users);
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi lấy danh sách người dùng', error });
+  }
+};
+
+//lấy thông tin chi tiết 1 người dùng 
+export const getUserById: RequestHandler = async (req, res) =>{
+    try{
+        const user = await User.findById(req.params.id).select('-password');
+        if(!user) return res.status(404).json({ message: 'Người dùng không tồn tại' });
+        res.status(200).json(user);
+    }catch{
+        res.status(500).json({message});
+    }
+};

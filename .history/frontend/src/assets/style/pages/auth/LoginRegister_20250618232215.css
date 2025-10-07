@@ -1,0 +1,51 @@
+@media (max-width: 768px) {
+  .auth-container {
+    flex-direction: column;
+    min-height: 600px;
+    height: auto;
+    border-radius: 0.75rem;
+    margin-top: 2rem;
+  }
+
+  .form-panel {
+    position: relative;
+    width: 100% !important;
+    height: auto;
+    top: auto;
+    left: auto;
+    transform: none !important;
+    opacity: 1 !important;
+    z-index: 20;
+  }
+
+  .sign-in-panel,
+  .sign-up-panel {
+    position: relative;
+    width: 100%;
+    transform: none !important;
+    opacity: 1 !important;
+    z-index: 20;
+  }
+
+  .auth-panel.right-panel-active .sign-in-panel {
+    display: none;
+  }
+
+  .auth-panel:not(.right-panel-active) .sign-up-panel {
+    display: none;
+  }
+
+  .overlay-panel {
+    display: none;
+  }
+
+  .form-content {
+    padding: 1.5rem;
+  }
+
+  .mobile-toggle {
+    display: flex !important;
+    justify-content: center;
+    margin-top: 1rem;
+  }
+}

@@ -52,3 +52,21 @@ export default tseslint.config({
   },
 })
 ```
+
+backend + frontend: npm instarll
+run : cd backend-> npm run dev , cd frontend/ npm run dev
+
+cấu hình backend/.env
+PORT=5000
+MONGO_URI=retryWrites=true&w=majority&appName=Cluster0
+JWT_SECRET=your_jwt_secret_key_make_this_more_secure_in_production
+JWT_EXPIRES_IN=7d
+CLIENT_URL=http://localhost:5173
+API_URL=http://localhost:5000
+NODE_ENV=development
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+CALLBACK_URL=
+FACEBOOK_APP_ID=
+FACEBOOK_APP_SECRET=
+FACEBOOK_CALLBACK_URL=http://localhost:5000/api/auth/facebook/callback
